@@ -147,28 +147,28 @@ func (v *Validation) Required(obj interface{}, key string) *Result {
 }
 
 // Min Test that the obj is greater than min if obj's type is int
-func (v *Validation) Min(obj interface{}, min int, key string) *Result {
-	return v.apply(Min{min, key}, obj)
+func (v *Validation) Min(obj interface{}, minVal int, key string) *Result {
+	return v.apply(Min{minVal, key}, obj)
 }
 
 // Max Test that the obj is less than max if obj's type is int
-func (v *Validation) Max(obj interface{}, max int, key string) *Result {
-	return v.apply(Max{max, key}, obj)
+func (v *Validation) Max(obj interface{}, maxVal int, key string) *Result {
+	return v.apply(Max{maxVal, key}, obj)
 }
 
 // Range Test that the obj is between min and max if obj's type is int
-func (v *Validation) Range(obj interface{}, min, max int, key string) *Result {
-	return v.apply(Range{Min{Min: min}, Max{Max: max}, key}, obj)
+func (v *Validation) Range(obj interface{}, minVal, maxVal int, key string) *Result {
+	return v.apply(Range{Min{Min: minVal}, Max{Max: maxVal}, key}, obj)
 }
 
 // MinSize Test that the obj is longer than min size if type is string or slice
-func (v *Validation) MinSize(obj interface{}, min int, key string) *Result {
-	return v.apply(MinSize{min, key}, obj)
+func (v *Validation) MinSize(obj interface{}, minVal int, key string) *Result {
+	return v.apply(MinSize{minVal, key}, obj)
 }
 
 // MaxSize Test that the obj is shorter than max size if type is string or slice
-func (v *Validation) MaxSize(obj interface{}, max int, key string) *Result {
-	return v.apply(MaxSize{max, key}, obj)
+func (v *Validation) MaxSize(obj interface{}, maxVal int, key string) *Result {
+	return v.apply(MaxSize{maxVal, key}, obj)
 }
 
 // Length Test that the obj is same length to n if type is string or slice
@@ -284,13 +284,17 @@ func (v *Validation) apply(chk Validator, obj interface{}) *Result {
 		Field = parts[0]
 		Name = parts[1]
 		Label = parts[2]
-		if len(Label) == 0 {
+		if Label == "" {
 			Label = Field
 		}
 	}
 
+	msg := chk.DefaultMessage()
+	if Label != "" {
+		msg = Label + " " + msg
+	}
 	err := &Error{
-		Message:    Label + " " + chk.DefaultMessage(),
+		Message:    msg,
 		Key:        key,
 		Name:       Name,
 		Field:      Field,
@@ -316,17 +320,26 @@ func (v *Validation) AddError(key, message string) {
 
 	Label := ""
 	parts := strings.Split(key, ".")
-	if len(parts) == 3 {
+	switch len(parts) {
+	case 2:
+		Field = parts[0]
+		Name = parts[1]
+		Label = Field
+	case 3:
 		Field = parts[0]
 		Name = parts[1]
 		Label = parts[2]
-		if len(Label) == 0 {
+		if Label == "" {
 			Label = Field
 		}
 	}
 
+	msg := message
+	if Label != "" {
+		msg = Label + " " + message
+	}
 	err := &Error{
-		Message: Label + " " + message,
+		Message: msg,
 		Key:     key,
 		Name:    Name,
 		Field:   Field,
