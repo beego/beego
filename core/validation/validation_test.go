@@ -647,3 +647,84 @@ func TestFieldNoEmpty(t *testing.T) {
 		t.Fatal("validation should be passed")
 	}
 }
+
+func TestValidationErrorKeyHandling(t *testing.T) {
+	tests := []struct {
+		name    string
+		key     string
+		field   string
+		errName string
+		label   string
+	}{
+		{"empty key", "", "", "", ""},
+		{"leading dot", ".Custom", "", "Custom", ""},
+		{"trailing dot", "Email.", "Email", "", "Email"},
+		{"email single component", "Email", "", "Email", ""},
+		{"name single component", "Name", "", "Name", ""},
+		{"two components", "Email.Custom", "Email", "Custom", "Email"},
+		{"three components", "Email.Custom.EmailLabel", "Email", "Custom", "EmailLabel"},
+		{"three components with empty label", "Email.Custom.", "Email", "Custom", "Email"},
+		{"empty field with label", ".Custom.EmailLabel", "", "Custom", "EmailLabel"},
+		{"more than three components", "A.B.C.D", "", "A.B.C.D", ""},
+	}
+	operations := []struct {
+		name    string
+		message string
+		run     func(*Validation, string)
+	}{
+		{"AddError", "invalid", func(v *Validation, key string) { v.AddError(key, "invalid") }},
+		{"apply", "Can not be empty", func(v *Validation, key string) { v.Required("", key) }},
+	}
+	assertError := func(t *testing.T, v *Validation, key, field, name, label, message string) {
+		t.Helper()
+		if len(v.Errors) != 1 {
+			t.Fatalf("expected 1 error, got %d", len(v.Errors))
+		}
+		if label != "" {
+			message = label + " " + message
+		}
+		got := v.Errors[0]
+		if got.Key != key || got.Field != field || got.Name != name || got.Label != label || got.Message != message {
+			t.Errorf("error = {Key:%q Field:%q Name:%q Label:%q Message:%q}, want {Key:%q Field:%q Name:%q Label:%q Message:%q}",
+				got.Key, got.Field, got.Name, got.Label, got.Message, key, field, name, label, message)
+		}
+		if len(v.ErrorsMap) != 1 {
+			t.Fatalf("expected 1 error group, got %d", len(v.ErrorsMap))
+		}
+		if mapped := v.ErrorsMap[field]; len(mapped) != 1 || mapped[0] != got {
+			t.Errorf("expected error stored under ErrorsMap[%q]", field)
+		}
+	}
+
+	for _, operation := range operations {
+		t.Run(operation.name, func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					v := &Validation{}
+					operation.run(v, tt.key)
+					assertError(t, v, tt.key, tt.field, tt.errName, tt.label, operation.message)
+				})
+			}
+		})
+	}
+}
+
+func TestErrorsMapGroupsByField(t *testing.T) {
+	v := &Validation{}
+	v.AddError("Email.Custom", "invalid")
+	v.AddError("Email.Required", "required")
+	v.AddError("Name.Custom", "invalid")
+
+	if len(v.Errors) != 3 {
+		t.Fatalf("expected 3 errors, got %d", len(v.Errors))
+	}
+	if got := v.ErrorsMap["Email"]; len(got) != 2 {
+		t.Errorf("expected 2 errors under ErrorsMap[\"Email\"], got %d", len(got))
+	}
+	if got := v.ErrorsMap["Name"]; len(got) != 1 {
+		t.Errorf("expected 1 error under ErrorsMap[\"Name\"], got %d", len(got))
+	}
+	if _, ok := v.ErrorsMap[""]; ok {
+		t.Errorf("no error should be stored under ErrorsMap[\"\"]")
+	}
+}
