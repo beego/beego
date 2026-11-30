@@ -227,3 +227,68 @@ func TestGetAllTasks(t *testing.T) {
 
 	assert.Equal(t, 2, total)
 }
+
+// TestNextAcrossDSTFallback checks that a schedule keeps its cadence when the
+// clock is turned back at the end of daylight saving time. In Europe/London
+// the wall-clock hour 01:00-01:59 occurs twice on 2026-10-25, once in BST
+// (+01:00) and once in GMT (+00:00), and time.Date resolves ambiguous
+// wall-clock times to the later occurrence. Next must not jump to that later
+// occurrence, or a task scheduled every 15 seconds stalls for an hour.
+// See https://github.com/beego/beego/issues/5935.
+func TestNextAcrossDSTFallback(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/London")
+	if err != nil {
+		t.Skip("time zone database not available:", err)
+	}
+
+	tk := NewTask("dst-fallback", "0/15 * * * * *", func(ctx context.Context) error { return nil })
+	s := tk.Spec
+
+	prev := time.Date(2026, 10, 25, 0, 59, 45, 0, loc)
+	if _, offset := prev.Zone(); offset != 3600 {
+		t.Fatalf("expected BST (+01:00) before the fallback, got %v", prev)
+	}
+
+	seenBST := false
+	seenGMT := false
+	for i := 0; i < 490; i++ {
+		next := s.Next(prev)
+		assert.Equal(t, 15*time.Second, next.Sub(prev),
+			"run after %v should be 15s later, got %v", prev, next)
+		assert.Equal(t, 0, next.Second()%15, "unexpected run time %v", next)
+		_, offset := next.Zone()
+		if next.Hour() == 1 && offset == 3600 {
+			seenBST = true
+		}
+		if next.Hour() == 1 && offset == 0 {
+			seenGMT = true
+		}
+		prev = next
+	}
+	assert.True(t, seenBST, "expected runs during the first (BST) 01:00 hour")
+	assert.True(t, seenGMT, "expected runs during the second (GMT) 01:00 hour")
+	assert.True(t, prev.After(time.Date(2026, 10, 25, 2, 0, 0, 0, loc)))
+}
+
+// TestNextAcrossDSTSpringForward checks that Next still makes progress and
+// returns matching run times when the clock is turned forward at the start
+// of daylight saving time. In Europe/London the wall-clock hour 01:00-01:59
+// does not exist on 2026-03-29.
+func TestNextAcrossDSTSpringForward(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/London")
+	if err != nil {
+		t.Skip("time zone database not available:", err)
+	}
+
+	tk := NewTask("dst-spring", "0/15 * * * * *", func(ctx context.Context) error { return nil })
+	s := tk.Spec
+
+	prev := time.Date(2026, 3, 29, 0, 59, 45, 0, loc)
+	for i := 0; i < 300; i++ {
+		next := s.Next(prev)
+		assert.True(t, next.After(prev), "next run %v must be after %v", next, prev)
+		assert.Equal(t, 0, next.Second()%15, "unexpected run time %v", next)
+		prev = next
+	}
+	assert.True(t, prev.After(time.Date(2026, 3, 29, 3, 0, 0, 0, loc)))
+}
