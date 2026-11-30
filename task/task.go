@@ -353,6 +353,25 @@ func (t *Task) parseSpec(spec string) *Schedule {
 	return nil
 }
 
+// resolveDate builds the wall-clock time with the given fields in loc. When
+// that wall-clock time is ambiguous because the clock is turned back at the
+// end of daylight saving time, time.Date resolves it to the later (standard
+// time) occurrence, which makes a periodic task skip the repeated hour.
+// resolveDate instead returns the earliest occurrence that is not before
+// "from", so the task keeps its cadence across the transition.
+func resolveDate(from time.Time, year int, month time.Month, day, hour, min, sec int, loc *time.Location) time.Time {
+	t := time.Date(year, month, day, hour, min, sec, 0, loc)
+	for {
+		back := t.Add(-time.Hour)
+		if back.Year() != year || back.Month() != month || back.Day() != day ||
+			back.Hour() != hour || back.Minute() != min || back.Second() != sec ||
+			back.Before(from) {
+			return t
+		}
+		t = back
+	}
+}
+
 // Next set schedule to next time
 func (s *Schedule) Next(t time.Time) time.Time {
 	// Start at the earliest possible time (the upcoming second).
@@ -376,7 +395,7 @@ WRAP:
 		if !added {
 			added = true
 			// Otherwise, set the date at the beginning (since the current time is irrelevant).
-			t = time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location())
+			t = resolveDate(t, t.Year(), t.Month(), 1, 0, 0, 0, t.Location())
 		}
 		t = t.AddDate(0, 1, 0)
 
@@ -390,7 +409,7 @@ WRAP:
 	for !dayMatches(s, t) {
 		if !added {
 			added = true
-			t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+			t = resolveDate(t, t.Year(), t.Month(), t.Day(), 0, 0, 0, t.Location())
 		}
 		t = t.AddDate(0, 0, 1)
 
@@ -402,7 +421,7 @@ WRAP:
 	for 1<<uint(t.Hour())&s.Hour == 0 {
 		if !added {
 			added = true
-			t = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, t.Location())
+			t = resolveDate(t, t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, t.Location())
 		}
 		t = t.Add(1 * time.Hour)
 
@@ -414,7 +433,7 @@ WRAP:
 	for 1<<uint(t.Minute())&s.Minute == 0 {
 		if !added {
 			added = true
-			t = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, t.Location())
+			t = resolveDate(t, t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, t.Location())
 		}
 		t = t.Add(1 * time.Minute)
 
@@ -426,7 +445,7 @@ WRAP:
 	for 1<<uint(t.Second())&s.Second == 0 {
 		if !added {
 			added = true
-			t = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, t.Location())
+			t = resolveDate(t, t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Location())
 		}
 		t = t.Add(1 * time.Second)
 
