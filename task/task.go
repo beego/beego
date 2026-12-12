@@ -144,7 +144,7 @@ func NewTask(tname string, spec string, f TaskFunc, opts ...Option) *Task {
 		ErrLimit: 100,
 		SpecStr:  spec,
 		// we only store the pointer, so it won't use too many space
-		Errlist: make([]*taskerr, 100, 100),
+		Errlist: make([]*taskerr, 100),
 	}
 
 	for _, opt := range opts {
@@ -631,7 +631,7 @@ func (m *taskManager) GracefulShutdown() <-chan struct{} {
 func (m *taskManager) AddTask(taskname string, t Tasker) {
 	isChanged := false
 	m.taskLock.Lock()
-	t.SetNext(nil, time.Now().Local())
+	t.SetNext(context.Background(), time.Now().Local())
 	m.adminTaskList[taskname] = t
 	if m.started {
 		isChanged = true

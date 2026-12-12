@@ -33,8 +33,8 @@ func (l *listTaskCommand) Execute(params ...interface{}) *admin.Result {
 	for tname, tk := range globalTaskManager.adminTaskList {
 		result := []string{
 			template.HTMLEscapeString(tname),
-			template.HTMLEscapeString(tk.GetSpec(nil)),
-			template.HTMLEscapeString(tk.GetStatus(nil)),
+			template.HTMLEscapeString(tk.GetSpec(context.Background())),
+			template.HTMLEscapeString(tk.GetStatus(context.Background())),
 			template.HTMLEscapeString(tk.GetPrev(context.Background()).String()),
 		}
 		resultList = append(resultList, result)
