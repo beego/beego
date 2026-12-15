@@ -33,7 +33,7 @@ func TestParse(t *testing.T) {
 		fmt.Println("hello world")
 		return nil
 	})
-	err := tk.Run(nil)
+	err := tk.Run(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestModifyTaskListAfterRunning(t *testing.T) {
 		fmt.Println("hello world")
 		return nil
 	})
-	err := tk.Run(nil)
+	err := tk.Run(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestTask_Run(t *testing.T) {
 	}
 	tk := NewTask("taska", "0/30 * * * * *", task)
 	for i := 0; i < 200; i++ {
-		e := tk.Run(nil)
+		e := tk.Run(context.Background())
 		assert.NotNil(t, e)
 	}
 
@@ -226,4 +226,34 @@ func TestGetAllTasks(t *testing.T) {
 	total := len(tasks)
 
 	assert.Equal(t, 2, total)
+}
+
+func TestClearTaskConcurrentWithRun(t *testing.T) {
+	m := newTaskManager()
+	t.Cleanup(m.ClearTask)
+
+	tk := NewTask("task_concurrent", "* * * * * *", func(context.Context) error {
+		return nil
+	})
+	m.AddTask("task_concurrent", tk)
+	m.StartTask()
+	t.Cleanup(m.StopTask)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 10; j++ {
+				m.ClearTask()
+				name := fmt.Sprintf("task_%d_%d", idx, j)
+				task := NewTask(name, "* * * * * *", func(context.Context) error {
+					return nil
+				})
+				m.AddTask(name, task)
+				time.Sleep(2 * time.Millisecond)
+			}
+		}(i)
+	}
+	wg.Wait()
 }
