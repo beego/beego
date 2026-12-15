@@ -230,14 +230,14 @@ func TestGetAllTasks(t *testing.T) {
 
 func TestClearTaskConcurrentWithRun(t *testing.T) {
 	m := newTaskManager()
-	defer m.ClearTask()
+	t.Cleanup(m.ClearTask)
 
-	tk := NewTask("task_concurrent", "* * * * * *", func(ctx context.Context) error {
+	tk := NewTask("task_concurrent", "* * * * * *", func(context.Context) error {
 		return nil
 	})
 	m.AddTask("task_concurrent", tk)
 	m.StartTask()
-	defer m.StopTask()
+	t.Cleanup(m.StopTask)
 
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
@@ -247,7 +247,7 @@ func TestClearTaskConcurrentWithRun(t *testing.T) {
 			for j := 0; j < 10; j++ {
 				m.ClearTask()
 				name := fmt.Sprintf("task_%d_%d", idx, j)
-				task := NewTask(name, "* * * * * *", func(ctx context.Context) error {
+				task := NewTask(name, "* * * * * *", func(context.Context) error {
 					return nil
 				})
 				m.AddTask(name, task)
