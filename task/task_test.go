@@ -72,22 +72,34 @@ func TestModifyTaskListAfterRunning(t *testing.T) {
 func TestSpec(t *testing.T) {
 	m := newTaskManager()
 	defer m.ClearTask()
-	wg := &sync.WaitGroup{}
-	wg.Add(2)
-	tk1 := NewTask("tk1", "0 12 * * * *", func(ctx context.Context) error { fmt.Println("tk1"); return nil })
-	tk2 := NewTask("tk2", "0,10,20 * * * * *", func(ctx context.Context) error { fmt.Println("tk2"); wg.Done(); return nil })
-	tk3 := NewTask("tk3", "0 10 * * * *", func(ctx context.Context) error { fmt.Println("tk3"); wg.Done(); return nil })
+	var tk1Runs, tk2Runs, tk3Runs int
+	tk1 := NewTask("tk1", "0 12 * * * *", func(ctx context.Context) error { tk1Runs++; return nil })
+	tk2 := NewTask("tk2", "0,10,20 * * * * *", func(ctx context.Context) error { tk2Runs++; return nil })
+	tk3 := NewTask("tk3", "0 10 * * * *", func(ctx context.Context) error { tk3Runs++; return nil })
 
 	m.AddTask("tk1", tk1)
 	m.AddTask("tk2", tk2)
 	m.AddTask("tk3", tk3)
-	m.StartTask()
-	defer m.StopTask()
 
-	select {
-	case <-time.After(200 * time.Second):
-		t.FailNow()
-	case <-wait(wg):
+	// Start just before tk2 is due, then advance to a time when both tk2 and tk3
+	// are due. Wait for the dispatched callbacks before advancing again.
+	m.setTasksStartTime(time.Date(2026, time.January, 1, 0, 9, 19, 0, time.UTC))
+	for _, step := range []struct {
+		effective time.Time
+		tk2Runs   int
+		tk3Runs   int
+	}{
+		{time.Date(2026, time.January, 1, 0, 9, 20, 0, time.UTC), 1, 0},
+		{time.Date(2026, time.January, 1, 0, 10, 0, 0, time.UTC), 2, 1},
+	} {
+		sortList := NewMapSorter(m.adminTaskList)
+		sortList.Sort()
+		assert.Equal(t, step.effective, sortList.Vals[0].GetNext(context.Background()))
+		m.runNextTasks(sortList, step.effective)
+		m.wait.Wait()
+		assert.Equal(t, 0, tk1Runs)
+		assert.Equal(t, step.tk2Runs, tk2Runs)
+		assert.Equal(t, step.tk3Runs, tk3Runs)
 	}
 }
 
