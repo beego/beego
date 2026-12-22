@@ -29,7 +29,7 @@ import (
 func TestParse(t *testing.T) {
 	m := newTaskManager()
 	defer m.ClearTask()
-	tk := NewTask("taska", "0/30 * * * * *", func(ctx context.Context) error {
+	tk := NewTask("taska", "0/30 * * * * *", func(_ context.Context) error {
 		fmt.Println("hello world")
 		return nil
 	})
@@ -48,7 +48,7 @@ func TestParse(t *testing.T) {
 func TestModifyTaskListAfterRunning(t *testing.T) {
 	m := newTaskManager()
 	defer m.ClearTask()
-	tk := NewTask("taskb", "0/30 * * * * *", func(ctx context.Context) error {
+	tk := NewTask("taskb", "0/30 * * * * *", func(_ context.Context) error {
 		fmt.Println("hello world")
 		return nil
 	})
@@ -73,9 +73,9 @@ func TestSpec(t *testing.T) {
 	m := newTaskManager()
 	defer m.ClearTask()
 	var tk1Runs, tk2Runs, tk3Runs int
-	tk1 := NewTask("tk1", "0 12 * * * *", func(ctx context.Context) error { tk1Runs++; return nil })
-	tk2 := NewTask("tk2", "0,10,20 * * * * *", func(ctx context.Context) error { tk2Runs++; return nil })
-	tk3 := NewTask("tk3", "0 10 * * * *", func(ctx context.Context) error { tk3Runs++; return nil })
+	tk1 := NewTask("tk1", "0 12 * * * *", func(_ context.Context) error { tk1Runs++; return nil })
+	tk2 := NewTask("tk2", "0,10,20 * * * * *", func(_ context.Context) error { tk2Runs++; return nil })
+	tk3 := NewTask("tk3", "0 10 * * * *", func(_ context.Context) error { tk3Runs++; return nil })
 
 	m.AddTask("tk1", tk1)
 	m.AddTask("tk2", tk2)
@@ -156,7 +156,7 @@ func TestTimeout(t *testing.T) {
 
 func TestTask_Run(t *testing.T) {
 	cnt := -1
-	task := func(ctx context.Context) error {
+	task := func(_ context.Context) error {
 		cnt++
 		fmt.Printf("Hello, world! %d \n", cnt)
 		return fmt.Errorf("Hello, world! %d", cnt)
@@ -175,11 +175,11 @@ func TestTask_Run(t *testing.T) {
 
 func TestCrudTask(t *testing.T) {
 	m := newTaskManager()
-	m.AddTask("my-task1", NewTask("my-task1", "0/30 * * * * *", func(ctx context.Context) error {
+	m.AddTask("my-task1", NewTask("my-task1", "0/30 * * * * *", func(_ context.Context) error {
 		return nil
 	}))
 
-	m.AddTask("my-task2", NewTask("my-task2", "0/30 * * * * *", func(ctx context.Context) error {
+	m.AddTask("my-task2", NewTask("my-task2", "0/30 * * * * *", func(_ context.Context) error {
 		return nil
 	}))
 
@@ -195,7 +195,7 @@ func TestGracefulShutdown(t *testing.T) {
 	defer m.ClearTask()
 	waitDone := atomic.Value{}
 	waitDone.Store(false)
-	tk := NewTask("everySecond", "* * * * * *", func(ctx context.Context) error {
+	tk := NewTask("everySecond", "* * * * * *", func(_ context.Context) error {
 		fmt.Println("hello world")
 		time.Sleep(2 * time.Second)
 		waitDone.Store(true)
@@ -223,11 +223,11 @@ func TestGetAllTasks(t *testing.T) {
 	m := newTaskManager()
 	defer m.ClearTask()
 
-	tk := NewTask("task1", "0/30 * * * * *", func(ctx context.Context) error {
+	tk := NewTask("task1", "0/30 * * * * *", func(_ context.Context) error {
 		return nil
 	})
 
-	tk2 := NewTask("task2", "0/40 * * * * *", func(ctx context.Context) error {
+	tk2 := NewTask("task2", "0/40 * * * * *", func(_ context.Context) error {
 		return nil
 	})
 
