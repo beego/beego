@@ -123,10 +123,12 @@ func SliceChunk(slice []interface{}, size int) (chunkslice [][]interface{}) {
 		chunkslice = append(chunkslice, slice)
 		return
 	}
-	end := size
-	for i := 0; i <= (len(slice) - size); i += size {
+	for i := 0; i < len(slice); i += size {
+		end := i + size
+		if end > len(slice) {
+			end = len(slice)
+		}
 		chunkslice = append(chunkslice, slice[i:end])
-		end += size
 	}
 	return
 }
